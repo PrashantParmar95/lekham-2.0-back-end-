@@ -102,8 +102,7 @@ public class UserService {
 
     public void logoutUser(){
         String token = getTokenFromRequest();
-
-
+        jwtService.logout(token);
     }
 
 }

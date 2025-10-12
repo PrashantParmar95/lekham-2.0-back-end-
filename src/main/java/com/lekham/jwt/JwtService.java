@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 
 import java.security.Key;
 import java.util.Date;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 @Service
@@ -13,6 +15,8 @@ public class JwtService {
 
     private static final String SECRET_KEY = "lekham-plus-is-best-lekham-plus-is-best";
     private static final long JWT_EXPIRATION_MS = 60 * 60 * 1000;
+    private final Set<String> blacklistedTokens = ConcurrentHashMap.newKeySet();
+
 
     private Key getSigningKey() {
         return Keys.hmacShaKeyFor(SECRET_KEY.getBytes());
@@ -41,6 +45,8 @@ public class JwtService {
     }
 
     public boolean isTokenValid(String token) {
+        if(blacklistedTokens.contains(token))
+            return false;
         try {
             parseToken(token);
             return true;
@@ -61,4 +67,11 @@ public class JwtService {
                 .parseClaimsJws(token)
                 .getBody();
     }
+
+    public void logout(String token) {
+        if (isTokenValid(token)) {
+            blacklistedTokens.add(token);
+        }
+    }
+
 }

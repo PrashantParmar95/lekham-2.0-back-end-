@@ -13,6 +13,17 @@ target/
 .springBeans
 .sts4-cache
 
+# Sensitive config
+src/main/resources/credentials.json
+src/main/resources/application.properties
+.env
+
+# Build & IDE
+target/
+.idea/
+*.iml
+
+
 ### IntelliJ IDEA ###
 .idea
 *.iws
