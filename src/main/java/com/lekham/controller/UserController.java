@@ -3,6 +3,7 @@ package com.lekham.controller;
 
 import com.lekham.api.RestApiResponse;
 import com.lekham.dto.UserDto;
+import com.lekham.dto.request.UserRegisterDto;
 import com.lekham.entities.Users;
 import com.lekham.services.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,12 @@ public class UserController {
     @PostMapping("/add")
     public RestApiResponse<Users> addUser(@RequestBody Users user){
         return userService.addUser(user);
+    }
+
+
+    @PostMapping("/register")
+    public ResponseEntity<RestApiResponse<UserRegisterDto>> addNewUser(@RequestBody UserRegisterDto userRegisterDto){
+        return userService.addNewUser(userRegisterDto);
     }
 
 

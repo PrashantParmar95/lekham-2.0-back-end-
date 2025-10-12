@@ -27,8 +27,9 @@ public class Users {
     private String userBio;
     @NotBlank(message = "Email is mandatory")
     @Email(message = "Invalid email format")
-    private String email;
     @Column(unique = true, nullable = false)
+    private String email;
+    @Column(nullable = false)
     private String username;
     private String password;
     @Column(name = "phone_number")

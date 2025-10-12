@@ -2,6 +2,7 @@ package com.lekham.services;
 
 import com.lekham.api.RestApiResponse;
 import com.lekham.dto.UserDto;
+import com.lekham.dto.request.UserRegisterDto;
 import com.lekham.entities.Users;
 import com.lekham.entities.audit.UsersAudit;
 import com.lekham.jwt.JwtService;
@@ -10,12 +11,15 @@ import com.lekham.repositories.UserRepository;
 import com.lekham.util.MessageUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.coyote.BadRequestException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -105,4 +109,25 @@ public class UserService {
         jwtService.logout(token);
     }
 
+    public  ResponseEntity<RestApiResponse<UserRegisterDto>> addNewUser(UserRegisterDto userRegisterDto) {
+
+        int userCount  = userRepository.isUserExistsByEmail(userRegisterDto.getEmail());
+        if(userCount == 0){
+            Users user = new Users();
+            user.setUserBio(userRegisterDto.getUser_bio());
+            user.setUsername(userRegisterDto.getUsername());
+            user.setEmail(userRegisterDto.getEmail());
+            user.setPhoneNumber(userRegisterDto.getPhone_number());
+            user.setPassword(passwordEncoder.encode(userRegisterDto.getPassword()));
+            user.setCreatedBy(1);
+            user.setUpdatedBy(1);
+            user.setCreatedTime(new Date());
+
+            Users savedUser = userRepository.save(user);
+            return new ResponseEntity<>(RestApiResponse.successResponseBuilder(messageUtil.get("user.added.successfully"),userRegisterDto),HttpStatus.CREATED);
+        }else{
+            return  new ResponseEntity<>(RestApiResponse.badResponseBuilder(messageUtil.get("user.already.registered")),HttpStatus.BAD_REQUEST);
+        }
+
+    }
 }
