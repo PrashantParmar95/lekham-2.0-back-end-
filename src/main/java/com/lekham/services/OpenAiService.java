@@ -4,10 +4,14 @@ import com.lekham.entities.mongo.ApiLog;
 import com.lekham.repositories.ApiLogRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
+import reactor.util.retry.Retry;
 
+import java.time.Duration;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -28,13 +32,12 @@ public class OpenAiService {
     }
 
     public Mono<String> chat(String userMessage) {
-        ApiLog apiLogs = new ApiLog();
-        apiLogs.setRequest(userMessage);
-        apiLogs.setRequestTime(new Date());
+        ApiLog apiLog = new ApiLog();
+        apiLog.setRequest(userMessage);
+        apiLog.setRequestTime(new Date());
 
-        // ✅ Build payload as Java Map (auto-converted to JSON by WebClient)
         Map<String, Object> payload = Map.of(
-                "model", "gpt-3.5-turbo",
+                "model", "gpt-4o-mini",
                 "messages", List.of(
                         Map.of("role", "user", "content", userMessage)
                 )
@@ -47,16 +50,33 @@ public class OpenAiService {
                 .bodyValue(payload)
                 .retrieve()
                 .bodyToMono(String.class)
+                .retryWhen(
+                        Retry
+                                .fixedDelay(3, Duration.ofSeconds(2)) // 3 retries, 2s delay between
+                                .filter(ex -> ex instanceof WebClientResponseException &&
+                                        ((WebClientResponseException) ex).getStatusCode() == HttpStatus.TOO_MANY_REQUESTS)
+                                .doBeforeRetry(signal -> {
+                                    long delay = (long) Math.pow(2, signal.totalRetriesInARow()); // exponential-ish effect
+                                    System.out.println("⚠️ 429 Too Many Requests. Retrying after " + delay + "s...");
+                                })
+                )
                 .map(response -> {
-                    apiLogs.setResponse(response);
-                    apiLogs.setResponseTime(new Date());
-                    apiLogRepository.save(apiLogs);
+                    apiLog.setResponse(response);
+                    apiLog.setResponseTime(new Date());
+                    apiLogRepository.save(apiLog);
                     return response;
                 })
-                .onErrorResume(e -> {
-                    apiLogs.setResponse(e.getMessage());
-                    apiLogs.setResponseTime(new Date());
-                    apiLogRepository.save(apiLogs);
+                .onErrorResume(WebClientResponseException.class, e -> {
+                    String errBody = e.getResponseBodyAsString();
+                    apiLog.setResponse("Status: " + e.getStatusCode() + ", Body: " + errBody);
+                    apiLog.setResponseTime(new Date());
+                    apiLogRepository.save(apiLog);
+                    return Mono.just("Error: " + e.getStatusCode() + " - " + errBody);
+                })
+                .onErrorResume(Exception.class, e -> {
+                    apiLog.setResponse("Unexpected error: " + e.getMessage());
+                    apiLog.setResponseTime(new Date());
+                    apiLogRepository.save(apiLog);
                     return Mono.just("Error: " + e.getMessage());
                 });
     }
